@@ -68,7 +68,7 @@ function removeFromCart(index) {
   if (lesson) lesson.spaces += 1
 }
 
-// Persist updated stock and the order, then refresh the catalogue on success.
+// Save the order first, update lesson stock next, then refresh the catalogue.
 async function checkout() {
   checkoutError.value = ''
   orderMessage.value = ''
@@ -81,17 +81,8 @@ async function checkout() {
   const quantities = new Map()
   for (const item of cartItems.value) quantities.set(item.id, (quantities.get(item.id) || 0) + 1)
 
+  let orderSaved = false
   try {
-    for (const [id, quantity] of quantities) {
-      const lesson = lessons.value.find((item) => item.id === id)
-      const response = await fetch(`${apiBaseUrl}/lessons/${id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ spaces: lesson.spaces }),
-      })
-      if (!response.ok) throw new Error(`Could not update spaces for ${lesson.subject}.`)
-    }
-
     const orderResponse = await fetch(`${apiBaseUrl}/orders`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -107,6 +98,17 @@ async function checkout() {
     })
     const orderResult = await orderResponse.json()
     if (!orderResponse.ok) throw new Error(orderResult.error || 'Could not submit your order.')
+    orderSaved = true
+
+    for (const [id] of quantities) {
+      const lesson = lessons.value.find((item) => item.id === id)
+      const response = await fetch(`${apiBaseUrl}/lessons/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ spaces: lesson.spaces }),
+      })
+      if (!response.ok) throw new Error(`Could not update spaces for ${lesson.subject}.`)
+    }
 
     orderMessage.value = 'Thanks, ' + customerName.value.trim() + '! Your order has been saved.'
     cartItems.value = []
@@ -115,7 +117,17 @@ async function checkout() {
     await loadLessons()
     if (selectedTeacherId.value) await loadTeacherLessons()
   } catch (error) {
-    checkoutError.value = error.message || 'We could not submit your order. Please try again.'
+    if (orderSaved) {
+      orderMessage.value = 'Thanks, ' + customerName.value.trim() + '! Your order has been saved.'
+      checkoutError.value = `${error.message || 'Lesson availability could not be updated.'} Your order was saved, so the cart has been cleared to prevent a duplicate submission.`
+      cartItems.value = []
+      customerName.value = ''
+      customerPhone.value = ''
+      await loadLessons()
+      if (selectedTeacherId.value) await loadTeacherLessons()
+    } else {
+      checkoutError.value = error.message || 'We could not submit your order. Please try again.'
+    }
   } finally {
     isSubmitting.value = false
   }
