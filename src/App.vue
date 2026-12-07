@@ -52,20 +52,28 @@ function teacherName(teacherId) {
   return teacher ? `${teacher.firstName} ${teacher.lastName}` : ''
 }
 
+// Keep the full catalogue and teacher-filtered lesson copy in sync.
+function changeLessonSpaces(lessonId, amount) {
+  const matchingLessons = [
+    lessons.value.find((lesson) => lesson.id === lessonId),
+    teacherLessons.value.find((lesson) => lesson.id === lessonId),
+  ].filter((lesson, index, all) => lesson && all.indexOf(lesson) === index)
+
+  for (const lesson of matchingLessons) lesson.spaces += amount
+}
+
 // Add one available place to the cart and reserve it in the displayed stock.
 function addToCart(lesson) {
   if (lesson.spaces <= 0) return
 
-  lesson.spaces -= 1
+  changeLessonSpaces(lesson.id, -1)
   cartItems.value.push({ ...lesson })
 }
 
 // Remove a cart entry and return its place to the displayed lesson stock.
 function removeFromCart(index) {
   const [removedLesson] = cartItems.value.splice(index, 1)
-  const lesson = lessons.value.find((item) => item.id === removedLesson.id)
-
-  if (lesson) lesson.spaces += 1
+  changeLessonSpaces(removedLesson.id, 1)
 }
 
 // Save the order first, update lesson stock next, then refresh the catalogue.
