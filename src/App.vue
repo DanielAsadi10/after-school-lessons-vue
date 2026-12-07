@@ -287,10 +287,6 @@ onMounted(() => {
       <button type="button" @click="loadLessons">Try again</button>
     </div>
 
-    <p v-else-if="lessons.length === 0" class="status-message">
-      No classes are available right now.
-    </p>
-
     <template v-else>
       <div class="sort-controls">
         <form class="search-form" @submit.prevent="searchLessons">
@@ -332,7 +328,11 @@ onMounted(() => {
         </label>
       </div>
 
-      <section class="lesson-grid" aria-label="Available coding classes">
+      <p v-if="displayedLessons.length === 0" class="status-message" role="status">
+        {{ searchTerm.trim() ? 'No classes match your search.' : selectedTeacherId ? 'This teacher has no classes to display.' : 'No classes are available right now.' }}
+      </p>
+
+      <section v-else class="lesson-grid" aria-label="Available coding classes">
         <article v-for="lesson in displayedLessons" :key="lesson.id" class="lesson-card">
           <div class="lesson-icon" aria-hidden="true">
             <i :class="lesson.icon || 'fa-solid fa-book-open'"></i>
